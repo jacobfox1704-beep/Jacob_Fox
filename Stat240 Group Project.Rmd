@@ -1,0 +1,230 @@
+---
+title: "Stat240 Group Project"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+```
+
+# Group Members:
+
+- Jacob Fox
+- Martin Chernyavskiy
+- Aaron Dieter
+- Aarav Dani
+
+---
+
+# Introduction
+
+Squirrels are a very prominent animal in New York City. Especially in the most famous park in America, Central Park. Our research is looking into the Eastern Gray Squirrels in 2018 at Central Park. We will be sharing the data about the 3,023 sightings.
+
+We were drawn in by this dataset because we were intrigued to know more about an animal population that we don't always look into, even though we may see them every day.
+
+We are looking for differences in activities of Squirrels in time of the day. The main question is: "Is there a difference in the proportion of Squirrels observed running between AM and PM shifts in Central Park?"
+
+We used hypothesis testing and a confidence interval to find strong evidence that there is no difference in proportion of Squirrels observed running between AM and PM shifts in Central Park.
+
+---
+
+# Background
+
+## Data Sources:
+**Dataset Name:** 2018 Central Park Squirrel Census - Squirrel Data  
+**Link:** [NYC Open Data](https://data.cityofnewyork.us/Environment/2018-Central-Park-Squirrel-Census-Squirrel-Data/vfnx-vebw/about_data)
+
+**Data Collection:**  
+The Squirrel Census is an organization that conducted this observational study in Central Park, New York City. During October 2018, a group of trained volunteers systematically documented sightings of squirrels, recording variables such as behavior, time of day, and fur color. Each row in the dataset corresponds to one squirrel sighting.
+
+## Variables:
+- Shift: Indicates whether the squirrel was observed during the AM or PM shift.
+- Running: Indicates whether the squirrel was observed running (TRUE/FALSE).
+
+## Data Structure:
+**Rows & Sample Size:** There are 3032 rows in the dataset and each one corresponds to one squirrel sighting.
+
+## Data Cleaning and Processing:
+
+This dataset was not modified throughout this process because almost every row had some missing information, however, each row did contain information about the Shift and whether or not the squirrel was Running, so it was not necessary to remove any rows. Furthermore, we selected the Shift and Running columns and then grouped by shift to summarize the data to find the proportions of Running in the AM vs. PM. This work is displayed by the bar graph below.
+
+```{r, include=FALSE}
+s_data <- read_csv("../../data/2018_Central_Park_Squirrel_Census_-_Squirrel_Data_20250327.csv")
+s_data %>% select(Shift, Running)
+new_s_data = s_data %>% select(Shift, Running) %>% group_by(Shift) %>% summarize(sum = sum(Running), n = n(), prop = sum/n)
+```
+
+```{r, echo=FALSE}
+ggplot(data = new_s_data) +
+  geom_col(aes(x = Shift, y = prop), fill = "Orange", width = 0.6) +
+  labs(title = "Proportion of Squirrels Observed Running in Morning or Afternoon", 
+       x = "Shift Observed",
+       y = "Proportion of Squirrels Observed Running")
+```
+
+The graph describes the proportions of squirrels observed either in the morning shift or in the night shift. Judging from this graph alone, it appears there is no difference between squirrels running in the morning or at night, as both proportions appear to be close to 0.24.
+
+---
+
+# Statistical Analysis
+
+In this study, we are investigating the difference in the proportion of squirrels running between AM and PM shifts. We will construct a two-sided hypothesis because we are interested in knowing if there is a significant difference between the proportions despite the graph signaling the latter.
+
+## Parameter of Interest
+The parameters of interest are the true proportion of Squirrels running in the morning or night:
+
+$p_{AM}$: The true proportion of Squirrels running in the morning.
+
+$p_{PM}$: The true proportion of Squirrels running in the night.
+
+## Type of Inference
+We employ a two-proportion z-test for independent samples to test for a significant difference between the two population proportions.
+
+
+## Hypotheses Test
+
+### Models
+
+We model the number of squirrels running in each shift as a binomial random variable, since each sighting is a binary outcome (running or not) out of a fixed number of trials.
+
+$$ X_{AM} \sim Binom(n_{AM},p_{AM}) $$
+$$ X_{PM} \sim Binom(n_{PM},p_{PM}) $$
+
+### Assumptions
+
+
+**Binary:** It is assumed that each squirrel is observed either running or not running (TRUE/FALSE).
+
+**Independence:** It is assumed that the AM and PM observational shifts are independent of each other.
+
+**Fixed Number of Trials:** There are 3032 rows/squirrel observations that are either classified as AM or PM for the shift.
+
+**Same Probability:** We assume the probability of observing a squirrel running is constant within each shift, though this may be violated due to external factors like weather or squirrel behavior patterns.
+
+### Hypotheses
+
+
+$H_0: p_{AM} - p_{PM} = 0$
+
+  - Null Hypothesis: There is no difference in the proportion of squirrels running between AM and PM shifts.
+
+
+$Ha: p_{AM} - p_{PM} \neq 0$
+
+  - Alternative Hypothesis: There is a difference in the proportion of squirrels running between AM and PM shifts.
+  
+```{r, include=FALSE}
+# determine observed running in AM vs. PM proportions
+obs_running = s_data %>% select(Shift, Running) %>% group_by(Shift) %>% summarize(sum = sum(Running), n = n())
+AM_n = obs_running$n[1]
+PM_n = obs_running$n[2]
+AM_sum = obs_running$sum[1]
+PM_sum = obs_running$sum[2]
+p_hat_AM = AM_sum/AM_n
+p_hat_PM = PM_sum/PM_n
+```
+
+### Test Statistic and Null Distribution
+
+General formula for test statistic of difference of proportions with null distribution:
+
+$$
+Z = \frac{(\hat{p_{AM}} - \hat{p_{PM}}) - (p_{AM} - p_{PM})}{SE(\hat{p_{AM}} - \hat{p_{PM}})} \sim N(0, 1)
+$$
+
+Standard error calculation with $\bar p$:
+
+$$\bar p = (X_{AM} + X_{PM})/(n_{AM} + n_{PM})$$
+$$ \text{SE}(\hat{p}_{AM} - \hat{p}_{PM}) = \sqrt{ \frac{\bar{p}(1 - \bar{p})}{n_{AM}} + \frac{\bar{p}(1 - \bar{p})}{n_{PM}} } = 0.01566115 $$
+
+```{r,include=FALSE}
+p_bar = (AM_sum + PM_sum) / (AM_n + PM_n)
+
+p_bar_std_err = sqrt(p_bar*(1-p_bar)/AM_n + p_bar*(1-p_bar)/PM_n)
+```
+
+
+```{r, include=FALSE}
+# test statistic
+test_stat = ((p_hat_AM - p_hat_PM) - 0)/p_bar_std_err
+```
+
+Plug in final values:
+
+$$
+Z = \frac{(0.2427617 - 0.2404535) - 0}{0.01566115} = 0.1473859
+$$
+
+
+### Results
+
+```{r,include=FALSE}
+# calculate p_value
+p_val = pnorm(test_stat, lower.tail = F) * 2
+```
+Our two-tailed p-value using a our test statistic of $0.1473859$ is $0.8828274$.
+
+
+### Interpretation
+
+Our alpha is $\alpha = 0.05$.
+
+> Because our p-value was 0.8828274, which is greater than our alpha, we fail to reject the null hypothesis and have convincing evidence that there is no difference between squirrels running in the morning vs. the night.
+
+
+# Confidence Interval (95%)
+
+Standard Error of difference in proportions with Agresti-Coffe Adjustment:
+
+$$\hat{p}_{AMAC} = \frac{X_{AM} + 1}{n_{AM} + 2} , \hat{p}_{2PMAC} = \frac{X_{PM} + 1}{n_{PM} + 2}$$
+
+$$
+\text{SE}(\hat{p}_{AM} - \hat{p}_{PM}) = \sqrt{ \frac{\hat{p}_{AMAC}(1-\hat{p}_{PMAC})}{n_{AM}+2} + \frac{\hat{p}_{PMAC}(1-\hat{p}_{PMAC})}{n_{PM}+2} } = 0.01566373
+$$
+
+```{r, echo=FALSE}
+# find standard error using Agresti-Coffe Adjustment
+p_hat_AM_ac = (AM_sum + 1)/(AM_n + 2)
+p_hat_PM_ac = (PM_sum + 1)/(PM_n + 2)
+std_err_ac = sqrt((p_hat_AM_ac * (1 - p_hat_AM_ac))/(AM_n + 2) + (p_hat_PM_ac * (1 - p_hat_PM_ac))/(PM_n + 2)) 
+
+margin <- qnorm(.975) * std_err_ac
+```
+
+
+```{r, echo=FALSE}
+lower_int <- (p_hat_AM - p_hat_PM) - margin
+upper_int <- (p_hat_AM - p_hat_PM) + margin
+
+c(lower_int, upper_int)
+```
+
+> The 95% confidence interval for the difference proportion of squirrels running in the morning vs. the night is [-0.02839211, 0.03300858]. Since the CI includes 0, we can also conclude based on the CI that there is no difference between squirrels running in the morning vs. the night.
+
+---
+
+# Discussion
+
+## a.Further interpretation
+
+The result of our analysis shows that the p-value is 0.8828274, which is far more than the significance level of 0.05. The observed results are not statistically significant, meaning there is not enough evidence to reject our null hypothesis.
+
+Analyzing our data more, our p-value represents the probability of observing such a difference in Squirrels interacting with humans in the AM or PM. Since our p-value is very high, it indicates that it is highly likely that there is no statistical difference between the time of day that Squirrels interact with humans. Also, our 95% confidence interval for the difference in time of day is [-0.02839211, 0.03300858], meaning the true difference in proportion of squirrels observed running in the day/night lies between these numbers, and since the interval includes 0, it is likely that there is no difference, which co-aligns with our high p-value meaning there is likely no difference.
+
+Essentially, we have determined with these statistical results that there's no difference in the number of squirrels that are seen running in morning vs. the night in 2018 at Central Park.
+
+## b.Shortcomings of the analysis
+
+**Repetitive squirrel encounters:** There could be errors based on the same squirrels being reported multiple times. With that Squirrel in particular was very friendly with humans.
+
+**Seasons:** Squirrels are less active in the winter months meaning there can be inaccuracies in the data during the winter months.
+
+
+
+## c. Additional Questions and Recommendations for Future Research
+
+**Different combinations :** There are many opportunities for this date to show many different things. For example, there is data whether the Squirrel found was chasing another Squirrel or simply the age or fur color. 
+
+**Location :** It would be very interesting if there was data on Squirrels that were not in Central Park and if that data would look different. 
+
